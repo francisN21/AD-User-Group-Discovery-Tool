@@ -25,6 +25,17 @@ To deploy this in your environment, ensure the following placeholders are update
 
 ---
 
+## 🔐 Environment Setup (.env)
+
+This tool uses a `.env` file for configuration. Create a file named `.env` in the root directory:
+
+```ini
+AD_ADMIN_USER=domain\username
+AD_DOMAINS=domain1.com,domain2.com
+```
+
+---
+
 ## 📖 Usage Instructions
 
 1.  **Launch**: Right-click the script and select **Run with PowerShell**.
