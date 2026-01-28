@@ -1,9 +1,26 @@
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
+# --- LOAD .ENV VARIABLES ---
+$envFile = "$PSScriptRoot\.env"
+if (Test-Path $envFile) {
+    Get-Content $envFile | Where-Object { $_ -match '=' -and $_ -notmatch '^#' } | ForEach-Object {
+        $name, $value = $_ -split '=', 2
+        [System.Environment]::SetEnvironmentVariable($name.Trim(), $value.Trim(), "Process")
+    }
+} else {
+    [System.Windows.Forms.MessageBox]::Show("Error: .env file not found at $envFile", "Config Missing")
+    return
+}
+
+# --- MAP VARIABLES FROM ENV ---
+$adminUsername = $env:AD_ADMIN_USER
+# We split the domains by comma to turn the string into an array
+$Domains = $env:AD_DOMAINS -split "," 
+
 # --- STAGE 0: INITIAL AUTHENTICATION ---
-$adminCreds = Get-Credential -UserName "domain\username" -Message "Enter Admin Credentials"
-$Domains = @("your.domain1.com", "your.domain2.com")
+# We use the $adminUsername variable here so it pulls from your .env
+$adminCreds = Get-Credential -UserName $adminUsername -Message "Enter Admin Credentials for $adminUsername"
 
 # --- GUI FORM CONFIGURATION ---
 $form = New-Object System.Windows.Forms.Form
@@ -52,9 +69,7 @@ $form.Controls.Add($txtDisplay)
 
 # --- HELPER FUNCTIONS ---
 
-function Write-Terminal($message, $color = "White") {
-    # Note: System.Windows.Forms.TextBox doesn't support multiple colors per line easily
-    # We use plain text for the terminal style
+function Write-Terminal($message) {
     $txtDisplay.AppendText("$message`r`n")
 }
 
@@ -67,12 +82,13 @@ function Invoke-Discovery {
         return
     }
 
-    Write-Terminal "Searching for '$inputUser' across domains..."
+    Write-Terminal "Searching for '$inputUser' across configured domains..."
     
     $foundUser = $null
     $userDomain = $null
 
     foreach ($dom in $Domains) {
+        $dom = $dom.Trim() # Clean up any accidental spaces from the .env
         try {
             $foundUser = Get-ADUser -Filter "EmailAddress -eq '$inputUser' -or mail -eq '$inputUser' -or SamAccountName -eq '$inputUser'" `
                                     -Server $dom -Credential $adminCreds -Properties MemberOf, DisplayName -ErrorAction SilentlyContinue
@@ -129,7 +145,6 @@ function Invoke-Discovery {
 
 $btnSearch.Add_Click({ Invoke-Discovery })
 
-# Allow pressing 'Enter' to search
 $txtSearch.Add_KeyDown({
     if ($_.KeyCode -eq [System.Windows.Forms.Keys]::Enter) {
         Invoke-Discovery
@@ -142,5 +157,4 @@ $btnClear.Add_Click({
     $txtDisplay.Clear()
 })
 
-# Show Form
 $form.ShowDialog()
